@@ -219,11 +219,11 @@ def interp_fields(R, Z, phi, data, \
 
 @conditional_numba(skip_numba=False)
 def get_s_along_path(p0, v, dl,
-                                    f_rotate_phi_grid, f_dphi_sym, f_s, prof_s,
-                                    f_Rmin, f_Rmax, f_R, f_dR, f_nr,
-                                    f_Zmin, f_Zmax, f_Z, f_dZ, f_nz,
-                                    f_phimin, f_phimax, f_phi, f_dphi, f_nphi,
-                                    jump=0., seed=-1):
+                    f_rotate_phi_grid, f_dphi_sym, f_s, prof_s,
+                    f_Rmin, f_Rmax, f_R, f_dR, f_nr,
+                    f_Zmin, f_Zmax, f_Z, f_dZ, f_nz,
+                    f_phimin, f_phimax, f_phi, f_dphi, f_nphi,
+                    jump=0., seed=-1):
 
     if seed >= 0:
         np.random.seed(seed)

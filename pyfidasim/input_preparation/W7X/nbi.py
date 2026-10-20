@@ -93,29 +93,32 @@ def nbi_parameters(shot_number = '20180920.042', t_start = 6.5, t_stop = 6.52, f
     sources      = []
     source_index = []
     # threshold power value to determine whether a source is No documentation available on or not
-    power_threshold = 0.1   # MW
+    power_threshold = 0.6   # MW
     volt_threshold  = 40    # keV
 
     #########################
     # loop over all sources #
     #########################
     for idx, sour in enumerate(source_information['sources']):
-        
-        # set up a sub-dictionary for the source
-        source_information[sour] = {}
-
         #############################################################
         # load source power from data base outside of temporal loop #
         #############################################################
         # as one import contains all the power and voltage data for a given shot,
         # load them before the different time stamps are assessed individually
-        source_information[sour]['time_power'], source_information[sour]['power'] = routines['power'][sour](shot_information[0], timeout = timeout)
-
+        # source_information[sour]['time_power'], source_information[sour]['power'] = routines['power'][sour](shot_information[0], timeout = timeout)
         # assign a source the 'turned on'-status if it's output power surpasses the given threshold
-        if max(source_information[sour]['power']) > power_threshold:
+        # indt = (source_information[sour]['time_power'] > t_start) & (source_information[sour]['time_power'] < t_stop)
+        sour_t, sour_p = routines['power'][sour](shot_information[0], timeout = timeout)
+        indt = (sour_t > t_start) & (sour_t < t_stop)
+
+        if np.mean(sour_p[indt]) > power_threshold:
+            # set up a sub-dictionary for the source
+            source_information[sour] = {}
+            source_information[sour]['time_power'] = sour_t
+            source_information[sour]['power'] = sour_p
             sources.append(sour)
             source_index.append(source_information['source_index'][idx])
-
+        # print('Read source: ', sources)
         #####################################################################################
         # calculate the average output power per beam by averaging the passed time interval #
         #####################################################################################
@@ -152,10 +155,11 @@ def nbi_parameters(shot_number = '20180920.042', t_start = 6.5, t_stop = 6.52, f
         #####################################################################
         # read the acceleration voltage, again outside of the temporal loop #
         #####################################################################
-        source_information[sour]['time_voltage'], source_information[sour]['voltage'] = routines['voltage'][sour](shot_information[0], timeout = timeout)
+        # source_information[sour]['time_voltage'], source_information[sour]['voltage'] = routines['voltage'][sour](shot_information[0], timeout = timeout)
 
         # if the source was previously identified to be relevant, assess its voltage
         if sour in sources:
+            source_information[sour]['time_voltage'], source_information[sour]['voltage'] = routines['voltage'][sour](shot_information[0], timeout = timeout)
             # now also loop over all the passed time points
             for PIT_idx, PIT in enumerate(shot_information[1]):
                 # put together the handle for the dictionary
@@ -217,11 +221,11 @@ def nbi_parameters(shot_number = '20180920.042', t_start = 6.5, t_stop = 6.52, f
         ###############################################################################
         # eventually write some general information which is the same for all sources #
         ###############################################################################
-        source_information[sour]['type'] = 'H'    # obviously hardcoded atm, may change later
+            source_information[sour]['type'] = 'H'    # obviously hardcoded atm, may change later
         source_information['source_arr'] = source_index
-
+            
     # print the as used identified sources
-    print('Sources %s found to be active in discharge' % sources)
+    print('Sources %s found to be active in discharge' % source_information['sources'])
         
     # get the path to the storage folder
     path = os.path.dirname(pyfidasim.__file__)

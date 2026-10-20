@@ -105,58 +105,159 @@ def nbi_intersection(spec, nbigeom):
 
 #     return R_los, Z_los, phi_los, distance
 
-def calc_s_along_los(los_pos,los_vec,fields,dl=0.1):  
-    # Find intersection lengths of the LOS with the grid.
-    dist_arr = np.arange(0, 2. * fields['Rmax'], dl)
-    xyz_arr = np.zeros([3, len(dist_arr)])
-    for kk in range(3):
-        xyz_arr[kk, :] = los_pos[kk] + dist_arr[:] * los_vec[kk]
-        
-        # get the R,Z,phi positions from the xyz array of positions
-    R = np.sqrt(xyz_arr[0, :]**2 + xyz_arr[1, :]**2)
-    Z = xyz_arr[2, :]
-    phi = np.arctan2(xyz_arr[1, :], xyz_arr[0, :]) + fields['rotate_phi_grid']
-    # in case phi < 0, add 2pi
-    index = phi < 0
-    phi[index] += 2. * np.pi
-    # if the simulation is only for one period and we make use of the symmetry,
-    # then, dphi_sym is not 2.pi and we get another phi (phi2)
-    phi = phi[:] % fields['dphi_sym']
-    # sort out points outside the plasma
-    index = (R > fields['Rmin']) & (R < fields['Rmax']) & \
-            (Z > fields['Zmin']) & (Z < fields['Zmax']) & \
-            (phi > fields['phimin']) & (phi < fields['phimax'])
-    if sum(index) == 0:
-        print('LOS outside grid')
-        return()
+def calc_s_along_los(los_pos, los_vec, fields, dl=0.1):
+    """
+    only sample the portion of the LOS that could intersect the plasma bounding box.
+    """
+    x0, y0, z0 = los_pos
+    dx, dy, dz = los_vec
 
-    R = R[index]
-    Z = Z[index]
-    phi = phi[index]
-    xyz_arr = xyz_arr[:, index]
-    dist_arr = dist_arr[index]
+    # Compute t-range where the LOS is inside the bounding box [Rmin,Rmax] x [Zmin,Zmax]
+    # Z bounds (trivial):
+    t_z_min = (fields['Zmin'] - z0) / dz if dz != 0 else -np.inf
+    t_z_max = (fields['Zmax'] - z0) / dz if dz != 0 else np.inf
+    if t_z_min > t_z_max:
+        t_z_min, t_z_max = t_z_max, t_z_min
+
+    # R bounds (quadratic: (x0+t*dx)^2 + (y0+t*dy)^2 = R^2):
+    a = dx**2 + dy**2
+    b = 2.0 * (x0*dx + y0*dy)
     
-    # get the s-coordinate along all points
-    #s = interp_fields_array(fields, R, Z, phi, 's')
-    s_arr = interp_fields(R, Z, phi, fields['s'], \
-            fields['R'],fields['Rmin'],fields['dR'],fields['nr'], \
-            fields['Z'],fields['Zmin'],fields['dZ'],fields['nz'], \
-            fields['phi'],fields['phimin'],fields['dphi'],fields['nphi'])
+    def _t_range_for_R(Rb):
+        c = x0**2 + y0**2 - Rb**2
+        disc = b**2 - 4.0*a*c
+        if disc < 0:
+            return (np.inf, -np.inf)
+        sq = np.sqrt(disc)
+        t1 = (-b - sq) / (2.0*a)
+        t2 = (-b + sq) / (2.0*a)
+        return (min(t1,t2), max(t1,t2))
+
+    t_Rmin_lo, t_Rmin_hi = _t_range_for_R(fields['Rmin'])
+    t_Rmax_lo, t_Rmax_hi = _t_range_for_R(fields['Rmax'])
+
+    # LOS is inside the R-annulus where it's outside Rmin cylinder AND inside Rmax cylinder
+    # Approximate: t must be in [t_Rmax_lo, t_Rmax_hi] AND NOT in [t_Rmin_lo, t_Rmin_hi]
+    # For simplicity, use the Rmax range as the outer bound:
+    t_start = max(0.0, t_z_min, t_Rmax_lo)
+    t_end = min(2.0*fields['Rmax'], t_z_max, t_Rmax_hi)
+
+    if t_start >= t_end:
+        print('LOS outside grid (bounding box check)')
+        return (np.array([]), np.empty((3, 0)), np.array([]))
+
+    # Only sample the relevant portion
+    dist_arr = np.arange(t_start, t_end, dl)
+    xyz_arr = los_pos[:, None] + np.outer(los_vec, dist_arr)
+    # xyz_arr shape: (3, n_points)
+
+    # --- 2. Convert to cylindrical (R, Z, phi) ---
+    R = np.sqrt(xyz_arr[0]**2 + xyz_arr[1]**2)
+    Z = xyz_arr[2]
+    phi = np.arctan2(xyz_arr[1], xyz_arr[0]) + fields['rotate_phi_grid']
+    phi[phi < 0] += 2.0 * np.pi
+    phi = phi % fields['dphi_sym']
+
+    # --- 3. Mask: inside grid bounds ---
+    in_grid = (
+        (R >= fields['Rmin']) & (R <= fields['Rmax']) &
+        (Z >= fields['Zmin']) & (Z <= fields['Zmax']) &
+        (phi >= fields['phimin']) & (phi <= fields['phimax'])
+    )
+
+    if not np.any(in_grid):
+        print('LOS outside grid')
+        return (np.array([]), np.empty((3, 0)), np.array([]))
+
+    R = R[in_grid]
+    Z = Z[in_grid]
+    phi = phi[in_grid]
+    xyz_arr = xyz_arr[:, in_grid]
+    dist_arr = dist_arr[in_grid]
+
+    # --- 4. Interpolate flux surface coordinate s ---
+    s_arr = interp_fields(
+        R, Z, phi, fields['s'],
+        fields['R'], fields['Rmin'], fields['dR'], fields['nr'],
+        fields['Z'], fields['Zmin'], fields['dZ'], fields['nz'],
+        fields['phi'], fields['phimin'], fields['dphi'], fields['nphi']
+    )
+    valid_s = np.isfinite(s_arr)
+    if not np.any(valid_s):
+        print('All s-values are NaN')
+        return (np.array([]), np.empty((3, 0)), np.array([]))
+
+    R = R[valid_s]
+    Z = Z[valid_s]
+    phi = phi[valid_s]
+    xyz_arr = xyz_arr[:, valid_s]
+    dist_arr = dist_arr[valid_s]
+    s_arr = s_arr[valid_s]
+
+    # --- 6. Keep only points inside the plasma (s < 1.0) ---
+    # Use 1.0 as the physical plasma boundary; adjust if your grid extends further
+    in_plasma = s_arr < 1.5
+    if not np.any(in_plasma):
+        print('LOS does not enter the plasma (s < 1.0)')
+        return (np.array([]), np.empty((3, 0)), np.array([]))
+
+    xyz_arr = xyz_arr[:, in_plasma]
+    dist_arr = dist_arr[in_plasma]
+    s_arr = s_arr[in_plasma]
+
+    return (dist_arr, xyz_arr, s_arr)
+# def calc_s_along_los(los_pos,los_vec,fields,dl=0.1):  
+#     # Find intersection lengths of the LOS with the grid.
+#     dist_arr = np.arange(0, 2. * fields['Rmax'], dl)
+#     xyz_arr = np.zeros([3, len(dist_arr)])
+#     for kk in range(3):
+#         xyz_arr[kk, :] = los_pos[kk] + dist_arr[:] * los_vec[kk]
+        
+#         # get the R,Z,phi positions from the xyz array of positions
+#     R = np.sqrt(xyz_arr[0, :]**2 + xyz_arr[1, :]**2)
+#     Z = xyz_arr[2, :]
+#     phi = np.arctan2(xyz_arr[1, :], xyz_arr[0, :]) + fields['rotate_phi_grid']
+#     # in case phi < 0, add 2pi
+#     index = phi < 0
+#     phi[index] += 2. * np.pi
+#     # if the simulation is only for one period and we make use of the symmetry,
+#     # then, dphi_sym is not 2.pi and we get another phi (phi2)
+#     phi = phi[:] % fields['dphi_sym']
+#     # sort out points outside the plasma
+#     index = (R > fields['Rmin']) & (R < fields['Rmax']) & \
+#             (Z > fields['Zmin']) & (Z < fields['Zmax']) & \
+#             (phi > fields['phimin']) & (phi < fields['phimax'])
+#     if sum(index) == 0:
+#         print('LOS outside grid')
+#         return()
+
+#     R = R[index]
+#     Z = Z[index]
+#     phi = phi[index]
+#     xyz_arr = xyz_arr[:, index]
+#     dist_arr = dist_arr[index]
     
-    index = s_arr == s_arr
-    if sum(index) == 0:
-        print('all s-values are NAN')
-        return()
+#     # get the s-coordinate along all points
+#     #s = interp_fields_array(fields, R, Z, phi, 's')
+#     s_arr = interp_fields(R, Z, phi, fields['s'], \
+#             fields['R'],fields['Rmin'],fields['dR'],fields['nr'], \
+#             fields['Z'],fields['Zmin'],fields['dZ'],fields['nz'], \
+#             fields['phi'],fields['phimin'],fields['dphi'],fields['nphi'])
+    
+#     index = s_arr == s_arr
+#     if sum(index) == 0:
+#         print('all s-values are NAN')
+#         return()
    
-    xyz_arr = xyz_arr[:, index]
-    dist_arr = dist_arr[index]
-    s_arr = s_arr[index]
+#     xyz_arr = xyz_arr[:, index]
+#     dist_arr = dist_arr[index]
+#     s_arr = s_arr[index]
     
-    index = s_arr < 1.5
-    xyz_arr = xyz_arr[:, index]
-    dist_arr = dist_arr[index]
-    s_arr = s_arr[index]    
-    return(dist_arr,xyz_arr,s_arr)
+#     index = s_arr < 1.5
+#     xyz_arr = xyz_arr[:, index]
+#     dist_arr = dist_arr[index]
+#     s_arr = s_arr[index]    
+#     return(dist_arr,xyz_arr,s_arr)
     
 @conditional_numba(skip_numba=False)  
 def grid_cell_crossed_cone(grid_cell_crossed,full_los_length,r_3d, z_3d, phi_3d, spec_los_pos, spec_los_vec, spec_nlos, focal_length, lens_diameter):

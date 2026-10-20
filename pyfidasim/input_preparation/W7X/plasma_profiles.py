@@ -26,7 +26,7 @@ import warnings
 from pyfidasim.toolbox import radial_profile, load_dict, save_dict
 from pyfidasim.input_preparation.W7X import equilibrium
 
-from w7xspec.oliford import TS_get_all
+from w7xspec.oliford import TS_get_all, getVmecIDs
 # import w7xdia as w7xdia
 # try:
 #     from w7xspec.oliford import TS_get_all
@@ -87,10 +87,10 @@ def get_plasma_profiles(progID, time, ti_diagnostic='CXRS', const_zeff=None, use
     print("All warnings suppressed")
     
     # Get vmec run and minor radius
-    # vmecRefVac, vmecRefBeta = w7xspec.oliford.getVmecIDs(progID) 
-    # vmecRef = vmecRefBeta
-    # print("Using VMEC ID: %s" % vmecRef)
-    vmecID, b0_scaling = equilibrium.get_reference_equilibrium(progID)
+    vmecRefVac, vmecRefBeta = getVmecIDs(progID) 
+    vmecID = vmecRefBeta
+    print("Using VMEC ID: %s" % vmecID)
+    # vmecID, b0_scaling = equilibrium.get_reference_equilibrium(progID)
     a_minor = equilibrium.get_minor_radius(vmecID)
     
     # vmec s coordinate defined as s = (reff/a)^2 where a is the minor radius
@@ -103,10 +103,10 @@ def get_plasma_profiles(progID, time, ti_diagnostic='CXRS', const_zeff=None, use
     # ne and Te profiles from Thomson measurements ---------------------------------------
     
     # get thomson data
-    thomson_data = TS_get_all(progID, cutBeforeShot = True)
+    thomson_data = TS_get_all(progID, cutBeforeShot = True, vmecID = vmecID)
 
     # fit profiles replay 2*time/1000 with time because 2*time/1000 causes an error oftenly
-    fit = fit_thomson_profiles(thomson_data, 2*time/1.e3, fitting_window=0.03, n_edge=0.)
+    fit = fit_thomson_profiles(thomson_data, 2*time/1.e3, fitting_window=0.05, n_edge=0.)
     reff_fit, ne, Te = fit['rEff'], fit['ne'], fit['Te']
     
     # select time point of interest

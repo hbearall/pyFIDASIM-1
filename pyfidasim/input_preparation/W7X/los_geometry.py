@@ -1,14 +1,19 @@
 import numpy as np
-
+from pathlib import Path
+import os
 
 def read_active_LOS_information_w7x(file=''):
     if file != '':
         f = open(file, 'r')
     else:
+        filename = 'op12b_ils_geometry.txt'
+        filepath0 = os.path.dirname(__file__)
+        filepath = Path(filepath0).parent.parent.parent
+        print(filepath)
         try:
-            f = open('Data/op12b_ils_geometry.txt', 'r')
+            f = open(os.path.join(filepath, 'example', 'Data', filename), 'r')
         except BaseException:
-            f = open('op12b_ils_geometry.txt', 'r')
+            f = open('/Documents/Python_W7X/pyFIDASIM/example/Data/op12b_ils_geometry.txt', 'r')
     losraw = []
     for line in f:
         losraw.append(repr(line))
@@ -69,7 +74,8 @@ def active_LOS_selection_w7x():
              'AET21:14', 'AEM21_S8:46', 'AET21:16',
              'AEA21_A:01', 'NA', 'AEA21_A:03',
              'AEA21_A:05', 'AEA21_X2:06', 'AEM21_X2:02',
-             'AEM21_X2:04', 'AEM21_X2:08', 'NA']
+             'AEM21_X2:04', 'AEM21_X2:08', 'NA',
+             'AEM21_X1:01', 'AEM21_X1:07']
     return losOn
 
 def new_LOS_selection_w7x():

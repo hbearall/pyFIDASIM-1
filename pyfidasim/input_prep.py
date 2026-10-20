@@ -528,7 +528,7 @@ def input_prep(FIDASIM):
                 spec, ncdf = extended_emission(FIDASIM, spec)
             print('### spec is defined.')
             
-        # Process 'spec' further if able
+        # # Process 'spec' further if able
         if spec is not None and grid3d is not None and fields is not None:
             from .los import grid_intersections
             spec = grid_intersections(spec, fields, grid3d)
@@ -716,11 +716,12 @@ def start_spec_W7X(FIDASIM):
     new = variable_check(FIDASIM, "los_new", bool, optional=True, default=True)
     
     if head == 'los_BES':
-        import functionsBES as bes
+        # import functionsBES as bes
+        import utilsBES as bes
         # vmecID = variable_check(FIDASIM, 'vmecID', str, optional = True, default = 'w7x_ref_169')
-        spec = bes.los_FBES(spacing = 1.56e-2, slgrid_shape = ['square', [8, 8]], vmecid = 169) # use vmecid = 169 for the designed BES los
+        spec = bes.los_FBES(spacing = 1.56e-2, slgrid_shape = ['square', [8, 8]], vmecid = 3) # use vmecid = 169 for the designed BES los
     elif head == 'MSE_LOS':
-        import functionsBES as bes
+        import utilsBES as bes
         spec = bes.LOS_MSE_op24()
     else:
         from .input_preparation.W7X.los_geometry import los_geometry
@@ -849,8 +850,7 @@ def start_profiles_machine(FIDASIM):
             t_start = variable_check(FIDASIM, "t_start", (float, int), optional=True, default=6.5)
             t_stop = variable_check(FIDASIM, "t_stop", (float, int), optional=True, default=6.52)
             print('Reading profiles from archiveDB: [%s: %.2f s to %.2f s]'%(shot_number, t_start, t_stop))
-            profiles = plasma_profiles.get_plasma_profiles(shot_number, t_start*1.e3, 
-                                                           use_cache = False)
+            profiles = plasma_profiles.get_plasma_profiles(shot_number, t_start*1.e3, use_cache = False)
             # print(profiles.keys())
         except Exception as error:
             print('Something went wrong when reading the profiles from W7X database:\n', error)
@@ -902,6 +902,14 @@ def start_nbi_machine(FIDASIM):
             debug=debug,
             default=default
         )
+        for k in list(nbi.keys()):
+            if 'Q' in k:
+                if nbi[k]['power'] < 0.6:
+                    print('Remove %s from pyfidasim calculation because no output power (%.2f MW)'%(k, nbi[k]['power']))
+                    del nbi[k]
+                    if k in nbi['sources']:
+                        nbi['sources'].remove(k)
+                    
         nbi['ab'] = nbi_mass
         # return nbi
         sources = variable_check(FIDASIM, 'nbi_sources', str, optional = True, default = None)

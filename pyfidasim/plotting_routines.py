@@ -259,7 +259,7 @@ def plot_midplane_heatmap(grid3d, fields, energy_indices=[0, 1, 2]):
     z_idx = np.argmin(np.abs(grid3d['Z_c']))
     beam_dens_map = np.sum(grid3d['density'][energy_indices, 0, :, z_idx, :], axis=0) 
     beam_dens_map = np.ma.masked_where(beam_dens_map < 1e7, beam_dens_map)
-
+    
     # Coordinates
     R_edges = np.linspace(grid3d['Rmin'], grid3d['Rmax'], grid3d['nR'] + 1)
     Phi_edges = np.linspace(grid3d['phimin'], grid3d['phimax'], grid3d['nphi'] + 1)
@@ -279,7 +279,7 @@ def plot_midplane_heatmap(grid3d, fields, energy_indices=[0, 1, 2]):
     fig, ax = plt.subplots(figsize=(fig_width, fig_height))
 
     # Plot
-    cm = ax.pcolormesh(XX_edge, YY_edge, beam_dens_map, cmap='magma', shading='flat', rasterized=True)
+    cm = ax.pcolormesh(XX_edge, YY_edge, beam_dens_map, cmap='magma_r', shading='flat', rasterized=True)
     
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("right", size="5%", pad=0.1)

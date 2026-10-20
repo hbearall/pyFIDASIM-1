@@ -179,7 +179,6 @@ def define_grid3d(fields, drz=2., nphi = None, u_range=None,du=1.,
     grid3d['dvol'] = grid3d['dZ'] * 0.5*grid3d['dphi']*((grid3d['R_c']+0.5*grid3d['dR'])**2-(grid3d['R_c']-0.5*grid3d['dR'])**2)
 
     if beam_src_pos is not None and beam_src_dir is not None:
-        
         ''' find the intersection of the beam with the vessel.'''
         import trimesh
         ind_smax = fields['s_surf'].argmax()
