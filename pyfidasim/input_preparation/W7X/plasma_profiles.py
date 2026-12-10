@@ -27,6 +27,7 @@ from pyfidasim.toolbox import radial_profile, load_dict, save_dict
 from pyfidasim.input_preparation.W7X import equilibrium
 
 from w7xspec.oliford import TS_get_all, getVmecIDs
+
 # import w7xdia as w7xdia
 # try:
 #     from w7xspec.oliford import TS_get_all
@@ -35,7 +36,6 @@ from w7xspec.oliford import TS_get_all, getVmecIDs
 #     print("Import error")
 #     print("If not using local profile data clone and install w7xspec and w7xdia from\n \
 #           https://git.ipp-hgw.mpg.de/boz/w7xdia\n https://git.ipp-hgw.mpg.de/olfo/w7xspec")
-
 
 
 # decorator to cache plasma profiles locally
@@ -121,12 +121,12 @@ def get_plasma_profiles(progID, time, ti_diagnostic='CXRS', const_zeff=None, use
         # head=None -> All lines of sight. Other analysis branch: BGSubtract
         spec, head = "ILS_Green", None
         cx_data = cxrs.get_all(progID, spectrometer=spec, head=head, 
-                                      analysisBranch="Preferred", getConfig=True)
+                                      analysisBranch="BGSubtract", getConfig=True, use_cache = use_cache)
         if cx_data['versionDescription'] is not None:
             print("CXRS Data fit comment: '%s'" % cx_data['versionDescription'])
 
         #Get REff values from VMEC, extrapolated outside LCFS
-        cxrs.get_rEff(cx_data)
+        cxrs.get_rEff(cx_data, vmecID = vmecID)
         
         # fit cx data and interpolate on reff used in pyfidasim
         reff_fit, Ti = fit_cxrs_ti_profile(cx_data, time/1000.)

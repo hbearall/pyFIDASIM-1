@@ -1,6 +1,8 @@
 import numpy as np
 from pyfidasim.toolbox import load_dict, save_dict
 from pathlib import Path
+from sys import platform
+from w7xdia.equilibrium import get_bestref_vmecid
 
 def get_reference_equilibrium(program = '20180823.035', time = [1.,2.]):
     import archivedb as db
@@ -94,7 +96,8 @@ def equilibrium(progID='', timerange=[], woutpath = '', vmecID = '',
     print('-=== Generating equilibrium ===-')
     
     if progID != '':
-        vmecID, b0_factor = get_reference_equilibrium(progID)
+        vmecID, b0_scaling = get_bestref_vmecid(progID, vacuum = True, return_b0_scaling = True)
+        # vmecID, b0_factor = get_reference_equilibrium(progID)
         print(progID+' - '+vmecID)
         wout, _ = get_wout(vmecID, woutpath)
     elif vmecID != '':

@@ -86,7 +86,7 @@ def plot_geometry_3d(fields, spec, nbi=None, grid3d=None, plot_crossed_cells=Fal
             start = los_lens[i]
             end = start + los_vec[i] * dist
             
-            ax.plot([start[0], end[0]], [start[1], end[1]], [start[2], end[2]], 
+            ax.plot([start[0], end[0]], [start[1], end[1]], [start[2], end[2]],
                     color=colors[i], lw = .8)
             ax.scatter(start[0], start[1], start[2], color=colors[i], s = 8)
     if plot_crossed_cells:

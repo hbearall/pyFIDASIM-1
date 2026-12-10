@@ -715,13 +715,12 @@ def start_spec_W7X(FIDASIM):
     default = variable_check(FIDASIM, "los_default", bool, optional=True, default=False)
     new = variable_check(FIDASIM, "los_new", bool, optional=True, default=True)
     
+    from BES_Xiang import utilsBES as bes
     if head == 'los_BES':
         # import functionsBES as bes
-        import utilsBES as bes
         # vmecID = variable_check(FIDASIM, 'vmecID', str, optional = True, default = 'w7x_ref_169')
         spec = bes.los_FBES(spacing = 1.56e-2, slgrid_shape = ['square', [8, 8]], vmecid = 3) # use vmecid = 169 for the designed BES los
     elif head == 'MSE_LOS':
-        import utilsBES as bes
         spec = bes.LOS_MSE_op24()
     else:
         from .input_preparation.W7X.los_geometry import los_geometry
@@ -798,7 +797,7 @@ def start_fields_machine(FIDASIM):
         from .input_preparation.W7X.equilibrium import equilibrium
         fields = equilibrium(
             # progID=progID,
-            # woutpath=woutpath,
+            woutpath=woutpath,
             vmecID=vmecID,
             # extended_vmec_factor=extended_vmec_factor,
             b0_factor=b0_factor,
